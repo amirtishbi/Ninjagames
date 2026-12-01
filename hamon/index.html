@@ -643,6 +643,16 @@ body.swapping #tipk{display:none!important}
 #coachp.r i{transform:rotate(-90deg);left:-40px;top:-15px}
 @keyframes coB{50%{translate:0 -7px}}
 body.swapping #coach,body.swapping #coachp{display:none!important}
+
+/* boot screen = "One of them is a real player" image */
+#boot{animation:none!important;background:#0a0816!important}
+#boot::after,#boot .fg,#boot .bt,#boot .bs,#boot #bootp,#boot .tip{display:none!important}
+#boot{container-type:size}
+#boot .bx{width:min(100cqw,calc(100cqh*1280/1163))!important;max-width:none!important;height:auto!important;aspect-ratio:1280/1163;padding:0!important;flex:none!important;background:url(img/boot.webp) center/contain no-repeat}
+#boot .bl{position:absolute;left:50%;top:26%;transform:translateX(-50%);width:34%}
+#boot #bootgo{position:absolute;left:50%;top:26%;margin:0!important;transform:translate(-50%,-50%);font-size:clamp(15px,calc(4.2*var(--vh)),26px)!important;padding:.45em 1.3em!important;white-space:nowrap}
+#boot #bootgo:active{transform:translate(-50%,calc(-50% + 3px))!important}
+#boot .be{position:absolute;left:0;right:0;top:34%;margin:0}
 </style>
 </head>
 <body>
