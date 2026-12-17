@@ -40,12 +40,13 @@ button:active{transform:translateY(4px)}
 @keyframes hop{40%{transform:translateY(-.3em) rotate(-5deg)}}
 @keyframes sway{25%{transform:translateX(-12px)}75%{transform:translateX(12px)}}
 
+#heard{height:22px;margin-bottom:26px;font-size:16px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90vw}
 #bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:min(100%,520px)}
 #mic{grid-column:2;position:relative;width:min(34vw,21vh,170px);aspect-ratio:1;border-radius:50%;background:var(--red);color:#fff;padding:min(8vw,5vh,40px);box-shadow:0 9px 0 #a81f2e;transition:background .2s,opacity .2s,transform .15s}
 #mic.listen{background:var(--go);box-shadow:0 9px 0 #0a6b34}
 #mic.listen::before,#mic.listen::after{content:"";position:absolute;inset:0;border-radius:50%;border:7px solid var(--go);animation:ring 1.3s infinite ease-out}
 #mic.listen::after{animation-delay:.65s}
-#mic.hear{transform:scale(1.14)}
+#mic.hear{transform:scale(1.07)}
 #word.hear .tile{box-shadow:0 0 0 .05em var(--go),0 .06em 0 .05em #0a6b34}
 #mic.wait{opacity:.35}
 #mic.nudge{animation:sway .5s 2}
@@ -75,6 +76,7 @@ button:active{transform:translateY(4px)}
  #game{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;align-items:center;justify-items:center}
  #dots{grid-column:1/3}#stage{flex-direction:row;gap:3vw}#pic{height:auto;font-size:30vh}
  #word{font-size:min(15vw,38vh)}
+ #heard{position:absolute;bottom:8px;left:20px}
  #bar{width:auto;display:flex;flex-direction:column;gap:14px}#mic{width:30vh;padding:7vh}#ear{width:60px;height:60px;padding:13px}
  #home{flex-direction:row;gap:8vw}#end{gap:3vh}#again{width:92px;height:92px;padding:22px}
 }
@@ -86,12 +88,14 @@ button:active{transform:translateY(4px)}
 <main id="home" class="screen">
   <button id="gear" aria-label="מסך הורים"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
   <div class="big" aria-hidden="true"><span class="tile">a</span><span class="tile">b</span><span class="tile">c</span></div>
+  <small style="position:absolute;bottom:10px;left:14px;font-size:13px;opacity:.5">v5</small>
   <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3.5v17a1 1 0 0 0 1.5.8l13-8.5a1 1 0 0 0 0-1.6l-13-8.5A1 1 0 0 0 7 3.5z"/></svg></button>
 </main>
 
 <main id="game" class="screen" hidden>
   <div id="dots" aria-hidden="true"></div>
   <div id="stage"><div id="pic"></div><div id="word"></div></div>
+  <div id="heard" dir="ltr"></div>
   <div id="bar">
     <button id="mic" aria-label="Speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="8.5" y="2" width="7" height="12.5" rx="3.5" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7"/></svg></button>
     <button id="ear" aria-label="Hear the hint again" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6h4l5 4.5v-15L7 9z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
@@ -260,7 +264,7 @@ function next() {
   $('word').className = '';
   $('word').innerHTML = [...cur.w].map(c => `<span class="tile">${c}</span>`).join('');
   $('pic').className = ''; $('pic').textContent = cur.pic;
-  $('ear').hidden = true;
+  $('ear').hidden = true; $('heard').textContent = '';
   setPhase('ready');
 }
 async function win() {
@@ -318,7 +322,12 @@ function finish() {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let session = null;
 const tokens = text => text.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
-const isMatch = text => tokens(text).some(t => cur.ok.has(t));
+// The consonants of a word, with sounds that a phone mixes up in one short word put together:
+// b/p, t/d, c/k/g, f/v, s/z, m/n. "kit", "cut" and "cad" all sound like "cat" to it.
+const bones = t => t.replace(/ph/g, 'f').replace(/x/g, 'ks').replace(/^h/, '').replace(/[aeiouhwy]+/g, m => m.includes('w') ? 'w' : ' ')
+  .replace(/[ckqg]+/g, 'k').replace(/[td]+/g, 't').replace(/[bp]+/g, 'p').replace(/[fv]+/g, 'f').replace(/[sz]+/g, 's').replace(/[mn]+/g, 'n').trim().replace(/ +/g, ' ');
+const sounds = t => cur.ok.has(t) || (!WORDS[t] && t.length <= 5 && /[aeiou]/.test(t) && bones(t) === bones(cur.w));
+const isMatch = text => tokens(text).some(sounds);
 // The recognizer returns a best guess and a few others. The others count too,
 // unless the best guess is plainly a different word from the game (cat / hat).
 function resultMatches(r) {
@@ -327,13 +336,15 @@ function resultMatches(r) {
   for (let i = 1; i < r.length; i++) if (isMatch(r[i].transcript)) return r[i].transcript.trim();
   return '';
 }
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const HINT_AFTER = 14000, PAUSE_AFTER = 90000;
 
 function listen() {
   if (!SR) return help('browser');
   const s = session = {heard: '', hit: '', err: '', won: false, done: false, t: [], at: Date.now()};
   const rec = s.rec = new SR();
-  rec.lang = 'en-US'; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = true;
+  rec.lang = 'en-US'; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;   // one attempt at a time: phones stall on long sessions
+  if (IOS && ac && ac.state === 'running') ac.suspend();   // an open sound channel can mute the iPhone microphone
   let calm = 0;
   const settle = () => {
     if (s.done) return;
@@ -345,10 +356,10 @@ function listen() {
   const close = () => { try { rec.abort(); } catch (e) {} s.t.push(setTimeout(settle, 500)); };
   s.close = close;
   const good = () => { if (s.won) return; s.won = true; close(); };
-  rec.onspeechstart = () => hearing(true);
+  rec.onsoundstart = rec.onspeechstart = () => hearing(true);
   rec.onspeechend = () => hearing(false);
   rec.onresult = e => {
-    if (s.done || s.won || s.over) return;
+    if (s.done || s.won) return;
     const parts = []; let hit = '', final = false, allFinal = true;
     for (const r of e.results) {
       const t = r[0].transcript.trim();
@@ -362,13 +373,19 @@ function listen() {
     hearing(true); everHeard = true; idle = Date.now();
     s.heard = parts.join(' ').trim(); s.hit = hit;
     clearTimeout(calm);
-    if (final) return good();
+    $('heard').textContent = s.heard;
+    if (final || (s.over && hit)) return good();
+    if (s.over) return;
     // A live guess must hold for a moment. Anything else is judged once he has stopped talking.
-    calm = setTimeout(hit ? good : () => { s.over = true; close(); }, hit ? 350 : allFinal ? 250 : 1400);
+    calm = setTimeout(hit ? good : () => { s.over = true; try { rec.stop(); } catch (e) {} s.t.push(setTimeout(close, 1000)); }, hit ? 350 : allFinal ? 700 : 1500);
   };
   rec.onerror = e => { if (!s.won && !s.over && !s.cancelled) s.err = e.error; };
   rec.onend = settle;
   setPhase('listen');
+  $('mic').classList.remove('listen'); $('mic').classList.add('wait');
+  const open = () => { s.open = true; if (session === s && !s.done) { $('mic').classList.remove('wait'); $('mic').classList.add('listen'); } };
+  rec.onstart = rec.onaudiostart = open;
+  s.t.push(setTimeout(() => { if (!s.open) { s.dead = true; close(); } }, 4000));   // never opened: needs a tap
   try { rec.start(); } catch (e) { s.err = 'start'; return settle(); }
   const left = misses < 3 ? Math.max(1500, HINT_AFTER - (Date.now() - idle)) : 20000;
   s.t.push(setTimeout(() => { if (!s.heard) close(); }, left));
@@ -378,7 +395,7 @@ function rest() {                                   // stop listening until he t
   $('mic').classList.remove('nudge'); void $('mic').offsetWidth; $('mic').classList.add('nudge');
 }
 function judge(s) {
-  if (s.won || s.hit) { shortEnds = 0; logHeard(cur.w, s.hit, true); return win(); }
+  if (s.won || s.hit) { shortEnds = 0; logHeard(cur.w, s.hit || s.heard, true); return win(); }
   if (s.cancelled) return setPhase('ready');
   if (['not-allowed','service-not-allowed','audio-capture'].includes(s.err)) { rest(); if (!everHeard) help('blocked'); return; }
   if (s.err === 'language-not-supported') { rest(); return help('browser'); }
@@ -390,7 +407,7 @@ function judge(s) {
     return miss();
   }
   // Silence: keep listening, and offer a hint when he has been stuck for a while.
-  if (Date.now() - s.at < 700 && ++shortEnds >= 4) { shortEnds = 0; return rest(); }
+  if ((s.dead || Date.now() - s.at < 700) && ++shortEnds >= (s.dead ? 1 : 4)) { shortEnds = 0; return rest(); }
   const still = Date.now() - idle;
   if (misses < 3 && still >= HINT_AFTER - 200) return miss();
   if (still > PAUSE_AFTER) { rest(); if (!everHeard) help('silent'); return; }
@@ -415,10 +432,14 @@ function start() {
 }
 $('play').onclick = start;
 $('again').onclick = start;
-$('mic').onclick = () => {                          // pause and resume
-  wakeAudio();
-  if (phase === 'listen' && session) { auto = false; session.cancelled = true; session.close(); }
-  else if (phase === 'ready') { auto = true; idle = Date.now(); shortEnds = 0; clearTimeout(setPhase.t); listen(); }
+$('mic').onclick = () => {                          // a tap always opens a fresh microphone, never closes it
+  if (phase !== 'listen' && phase !== 'ready') return;
+  auto = true; idle = Date.now(); shortEnds = 0; clearTimeout(setPhase.t);
+  const old = session; session = null;
+  if (!old) return listen();
+  old.done = true; old.t.forEach(clearTimeout);
+  try { old.rec.abort(); } catch (e) {}
+  setPhase('ready');
 };
 $('ear').onclick = async () => {
   if (phase !== 'ready' && phase !== 'listen') return;
