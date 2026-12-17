@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Say It!</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffd23f">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@700&family=Rubik:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--sun:#ffd23f;--ink:#1d2a5b;--red:#f0384a;--go:#12a150;--card:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--sun);color:var(--ink);font-family:Quicksand,"Comic Sans MS",sans-serif;font-weight:700;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible{outline:5px solid var(--ink);outline-offset:4px}
+[hidden]{display:none!important}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:1.5vh;
+ padding:calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom))}
+svg{display:block;width:100%;height:100%}
+
+#home{justify-content:center;gap:6vh}
+#home .big{font-size:clamp(64px,20vmin,170px);line-height:1;display:flex;gap:.08em}
+#play{width:34vmin;height:34vmin;max-width:220px;max-height:220px;border-radius:50%;background:var(--red);color:#fff;box-shadow:0 10px 0 #a81f2e;padding:8vmin}
+button:active{transform:translateY(4px)}
+#gear{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;width:48px;height:48px;padding:9px;opacity:.55}
+
+#dots{display:flex;gap:8px;min-height:30px;align-items:center}
+#dots i{width:24px;height:24px;border-radius:50%;background:#e0ae12;transition:.3s}
+#dots i.on{background:var(--go);transform:scale(1.15)}
+#stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh}
+#pic{height:min(26vh,200px);font-size:min(21vh,165px);line-height:1.15;opacity:0;transform:scale(.3);font-family:"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif}
+#pic.show{opacity:1;transform:none;transition:.45s cubic-bezier(.3,1.7,.5,1)}
+.tile{display:inline-flex;align-items:center;justify-content:center;background:var(--card);border-radius:.2em;width:1.02em;height:1.25em;padding-bottom:.1em;box-shadow:0 .06em 0 #c99908}
+#word{display:flex;gap:.1em;font-size:min(27vw,25vh,210px);line-height:1}
+#word .tile{transition:transform .2s,background .2s,color .2s}
+#word .tile.hot{background:var(--ink);color:#fff;transform:translateY(-.1em) scale(1.06)}
+#word.win .tile{background:var(--go);color:#fff;box-shadow:0 .06em 0 #0a6b34;animation:hop .5s}
+#word.win .tile:nth-child(2){animation-delay:.1s}#word.win .tile:nth-child(3){animation-delay:.2s}
+#word.soft{animation:sway .5s}
+@keyframes hop{40%{transform:translateY(-.3em) rotate(-5deg)}}
+@keyframes sway{25%{transform:translateX(-12px)}75%{transform:translateX(12px)}}
+
+#bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:min(100%,520px)}
+#mic{grid-column:2;position:relative;width:min(34vw,21vh,170px);aspect-ratio:1;border-radius:50%;background:var(--red);color:#fff;padding:min(8vw,5vh,40px);box-shadow:0 9px 0 #a81f2e;transition:background .2s,opacity .2s}
+#mic.listen{background:var(--go);box-shadow:0 9px 0 #0a6b34}
+#mic.listen::before,#mic.listen::after{content:"";position:absolute;inset:0;border-radius:50%;border:7px solid var(--go);animation:ring 1.3s infinite ease-out}
+#mic.listen::after{animation-delay:.65s}
+#mic.wait{opacity:.35}
+#mic.nudge{animation:sway .5s 2}
+@keyframes ring{to{transform:scale(1.55);opacity:0}}
+#ear{grid-column:3;justify-self:center;width:76px;height:76px;border-radius:50%;background:#fff;padding:17px;box-shadow:0 6px 0 #c99908}
+
+#end{justify-content:center;gap:5vh}
+#won{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:640px;font-family:"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif;font-size:min(15vw,11vh,80px);line-height:1.15}
+#won span{animation:pop .5s backwards cubic-bezier(.3,1.7,.5,1)}
+@keyframes pop{from{transform:scale(0)}}
+#again{width:130px;height:130px;border-radius:50%;background:var(--red);color:#fff;padding:32px;box-shadow:0 9px 0 #a81f2e}
+
+.sheet{position:fixed;inset:0;background:#fff;color:#1c2340;font:400 17px/1.5 Rubik,Arial,sans-serif;overflow:auto;padding:calc(18px + env(safe-area-inset-top)) 20px 40px;z-index:5;user-select:text;-webkit-user-select:text}
+.sheet>div{max-width:620px;margin:auto}
+.sheet h2{font-size:28px;margin:0 0 8px;line-height:1.2}.sheet h3{margin:26px 0 8px;font-size:19px}
+.sheet .x{float:left;width:48px;height:48px;font-size:26px;border-radius:50%;background:#eceef6}
+.sheet .go{background:var(--ink);color:#fff;border-radius:12px;padding:12px 22px;min-height:48px;font-weight:700}
+.sheet input{font:700 22px Rubik,Arial;width:100px;padding:9px;border:2px solid #8890b0;border-radius:10px;text-align:center}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:8px}
+#grid div{border-radius:12px;padding:8px;text-align:center;background:#eceef6;direction:ltr}
+#grid b{display:block;font-size:21px}#grid small{font-size:13px;direction:rtl}
+#grid .ok{background:#c9f0d8}#grid .part{background:#ffe9a3}
+#log{padding:0;margin:0;list-style:none}#log li{padding:7px 0;border-bottom:1px solid #dde0ec}
+#log bdi{font-weight:700}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:3}
+@media (orientation:landscape) and (max-height:560px){
+ #game{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;align-items:center;justify-items:center}
+ #dots{grid-column:1/3}#stage{flex-direction:row;gap:3vw}#pic{height:auto;font-size:30vh}
+ #word{font-size:min(15vw,42vh)}
+ #bar{width:auto;display:flex;flex-direction:column;gap:14px}#mic{width:30vh;padding:7vh}#ear{width:60px;height:60px;padding:13px}
+ #home{flex-direction:row;gap:8vw}#end{gap:3vh}#again{width:92px;height:92px;padding:22px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<main id="home" class="screen">
+  <button id="gear" aria-label="מסך הורים"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
+  <div class="big" aria-hidden="true"><span class="tile">a</span><span class="tile">b</span><span class="tile">c</span></div>
+  <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3.5v17a1 1 0 0 0 1.5.8l13-8.5a1 1 0 0 0 0-1.6l-13-8.5A1 1 0 0 0 7 3.5z"/></svg></button>
+</main>
+
+<main id="game" class="screen" hidden>
+  <div id="dots" aria-hidden="true"></div>
+  <div id="stage"><div id="pic"></div><div id="word"></div></div>
+  <div id="bar">
+    <button id="mic" aria-label="Speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="8.5" y="2" width="7" height="12.5" rx="3.5" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7"/></svg></button>
+    <button id="ear" aria-label="Hear the hint again" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6h4l5 4.5v-15L7 9z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  </div>
+</main>
+
+<main id="end" class="screen" hidden>
+  <div id="won"></div>
+  <button id="again" aria-label="Play again"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3.5v17a1 1 0 0 0 1.5.8l13-8.5a1 1 0 0 0 0-1.6l-13-8.5A1 1 0 0 0 7 3.5z"/></svg></button>
+</main>
+
+<canvas id="fx"></canvas>
+
+<section id="help" class="sheet" dir="rtl" lang="he" hidden><div>
+  <button class="x" data-close="help" aria-label="סגירה">✕</button>
+  <h2>🎤 צריך עזרה של מבוגר</h2>
+  <p id="helpText"></p>
+</div></section>
+
+<section id="parent" class="sheet" dir="rtl" lang="he" hidden><div>
+  <button class="x" data-close="parent" aria-label="סגירה">✕</button>
+  <h2>מסך הורים</h2>
+  <div id="gate"><p id="sum"></p><input id="ans" inputmode="numeric" autocomplete="off" aria-label="תשובה"> <button class="go" id="enter">כניסה</button></div>
+  <div id="inside" hidden>
+    <p id="total"></p>
+    <h3>המילים</h3>
+    <p>ירוק: קרא לבד פעמיים או יותר. צהוב: בתהליך. אפור: עוד לא קרא.</p>
+    <div id="grid"></div>
+    <h3>מה המיקרופון שמע לאחרונה</h3>
+    <p>אם הוא אומר נכון והמשחק לא מזהה, כאן רואים מה נקלט במקום.</p>
+    <ul id="log"></ul>
+    <h3>התחלה מחדש</h3>
+    <button class="go" id="reset">איפוס ההתקדמות</button>
+  </div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- Words: [word, picture, what the recognizer may write instead] ---------- */
+/* To add a word, add a line to one of the groups. */
+const GROUPS = [
+  [ // a, i
+    ['cat','🐱','cats kat cut'], ['bat','🦇','bats batt but'], ['hat','🎩','hats hut'],
+    ['map','🗺️','maps mapp'], ['pig','🐷','pigs peg'], ['six','6️⃣','6 sicks sics sex'],
+    ['can','🥫','cans kan con'], ['ant','🐜','ants aunt and'], ['van','🚐','vans ven'],
+    ['bag','👜','bags beg'], ['rat','🐀','rats']
+  ],
+  [ // o, u
+    ['dog','🐶','dogs doug dug'], ['fox','🦊','foxes fawkes'], ['box','📦','boxes bucks'],
+    ['log','🪵','logs lug'], ['sun','☀️','son suns'], ['bus','🚌','buses buss boss'],
+    ['bug','🐛','bugs bog']
+  ],
+  [ // e
+    ['bed','🛏️','beds bad'], ['pen','🖊️','pens pan penn pin'], ['leg','🦵','legs lag'],
+    ['web','🕸️','webs webb'], ['ten','🔟','10 tan tin'], ['egg','🥚','eggs eg'],
+    ['net','🥅','nets nat']
+  ]
+];
+const WORDS = {};
+GROUPS.forEach((g, gi) => g.forEach(([w, pic, alt]) => WORDS[w] = {w, pic, g: gi, ok: new Set([w, ...alt.split(' ')])}));
+const SOUND = {a:'aah',b:'buh',c:'kuh',d:'duh',e:'eh',f:'fuh',g:'guh',h:'huh',i:'ih',l:'luh',m:'muh',n:'nuh',o:'aw',p:'puh',r:'ruh',s:'sss',t:'tuh',u:'uh',v:'vuh',w:'wuh',x:'ks'};
+const ROUND = 8;
+
+/* ---------- Saved progress ---------- */
+const KEY = 'elia-say-it-v1';
+let save = {w:{}, log:[]};
+try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+const stat = w => save.w[w] || (save.w[w] = {solo:0, help:0, later:0});
+const logHeard = (w, heard, ok) => { save.log.unshift({w, heard, ok}); save.log.length = Math.min(save.log.length, 25); store(); };
+
+/* ---------- Sound, vibration, voice ---------- */
+let ac;
+function wakeAudio() {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state !== 'running') ac.resume();
+  } catch (e) {}
+}
+function tone(f, at, len, type = 'triangle', vol = .22) {
+  if (!ac) return;
+  const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + .05);
+}
+const sfx = {
+  win() { [523,659,784,1047].forEach((f, i) => tone(f, i * .09, .35)); },
+  soft() { tone(330, 0, .25, 'sine'); tone(392, .16, .3, 'sine'); },
+  end() { [523,523,659,784,659,784,1047].forEach((f, i) => tone(f, i * .13, .4)); }
+};
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+
+const synth = window.speechSynthesis;
+function voice() {
+  const v = synth.getVoices().filter(v => /^en[-_]/i.test(v.lang));
+  return v.find(v => /samantha|google us english|ava|allison/i.test(v.name)) || v.find(v => /US/.test(v.lang)) || v[0];
+}
+function say(text, rate = .8) {
+  return new Promise(res => {
+    if (!synth) return res();
+    const u = new SpeechSynthesisUtterance(text), v = voice();
+    u.lang = 'en-US'; if (v) u.voice = v; u.rate = rate;
+    const t = setTimeout(res, 2600);               // some phones never report the end
+    u.onend = u.onerror = () => { clearTimeout(t); res(); };
+    say.now = u;                                    // keeps Safari from dropping it
+    synth.speak(u);
+  });
+}
+
+/* ---------- Confetti ---------- */
+const cv = $('fx'), cx = cv.getContext('2d'); let bits = [], raf = 0;
+function confetti(n) {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  cv.width = innerWidth; cv.height = innerHeight;
+  for (let i = 0; i < n; i++) bits.push({x: innerWidth / 2, y: innerHeight * .42, vx: (Math.random() - .5) * 18, vy: -Math.random() * 15 - 3, s: 8 + Math.random() * 10, a: Math.random() * 6, c: ['#f0384a','#12a150','#fff','#1d2a5b'][i % 4]});
+  if (!raf) raf = requestAnimationFrame(drawBits);
+}
+function drawBits() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  bits = bits.filter(b => b.y < cv.height + 20);
+  for (const b of bits) {
+    b.x += b.vx; b.y += b.vy; b.vy += .55; b.a += .15;
+    cx.save(); cx.translate(b.x, b.y); cx.rotate(b.a); cx.fillStyle = b.c; cx.fillRect(-b.s / 2, -b.s / 2, b.s, b.s * .6); cx.restore();
+  }
+  raf = bits.length ? requestAnimationFrame(drawBits) : 0;
+}
+
+/* ---------- Round ---------- */
+let queue = [], cur = null, misses = 0, quiet = 0, silentRow = 0, solved = [], closed = 0, again = new Set(), phase = 'off', visit = 0;
+
+function show(id) { for (const s of ['home','game','end']) $(s).hidden = s !== id; }
+function openGroups() {
+  let n = 1;
+  while (n < GROUPS.length && GROUPS[n - 1].filter(([w]) => save.w[w] && save.w[w].solo).length >= GROUPS[n - 1].length * .7) n++;
+  return n;
+}
+function newRound() {
+  const n = openGroups(), pool = GROUPS.slice(0, n).flat().map(([w]) => w);
+  const score = w => {
+    const s = save.w[w];
+    const need = !s ? 3 : s.solo >= 2 ? 1 : 4;
+    return Math.random() ** (1 / (need * (WORDS[w].g === n - 1 ? 2 : 1)));
+  };
+  queue = pool.map(w => [score(w), w]).sort((a, b) => b[0] - a[0]).slice(0, ROUND).map(x => x[1]);
+  solved = []; closed = 0; again = new Set();
+  $('dots').innerHTML = '<i></i>'.repeat(ROUND);
+  show('game'); next();
+}
+function setPhase(p) {
+  phase = p;
+  $('mic').classList.toggle('listen', p === 'listen');
+  $('mic').classList.toggle('wait', p === 'busy');
+}
+function next() {
+  if (!queue.length) return finish();
+  visit++;
+  cur = WORDS[queue.shift()]; misses = 0; quiet = 0;
+  $('word').className = '';
+  $('word').innerHTML = [...cur.w].map(c => `<span class="tile">${c}</span>`).join('');
+  $('pic').className = ''; $('pic').textContent = cur.pic;
+  $('ear').hidden = true;
+  setPhase('ready');
+}
+async function win() {
+  const me = visit;
+  setPhase('busy'); silentRow = 0;
+  const s = stat(cur.w); misses < 3 && !again.has(cur.w) ? s.solo++ : s.help++; store();
+  solved.push(cur);
+  $('dots').children[closed++].classList.add('on');
+  $('word').className = 'win'; $('pic').className = 'show'; $('ear').hidden = true;
+  wakeAudio(); sfx.win(); buzz([60, 40, 60, 40, 140]); confetti(60);
+  await wait(650); await say(cur.w); await wait(700);
+  if (me === visit && phase === 'busy') next();
+}
+async function miss() {
+  const me = visit;
+  setPhase('busy'); misses++; quiet = 0;
+  $('word').className = ''; void $('word').offsetWidth; $('word').className = 'soft';
+  wakeAudio(); sfx.soft(); buzz(45);
+  await wait(650);
+  if (me !== visit) return;
+  if (misses >= 4) {                                // comes back later, nothing is lost
+    stat(cur.w).later++; store();
+    if (!again.has(cur.w)) { again.add(cur.w); queue.splice(Math.min(3, queue.length), 0, cur.w); }
+    else closed++;
+    await say(cur.w); await wait(500);
+    if (me === visit) next();
+    return;
+  }
+  if (misses >= 2) $('pic').className = 'show';
+  $('ear').hidden = false;
+  await hint();
+  if (me === visit && phase === 'busy') setPhase('ready');
+}
+async function hint() {
+  const me = visit;
+  if (misses >= 3) {
+    $('word').querySelectorAll('.tile').forEach(t => t.classList.add('hot'));
+    await say(cur.w, .65);
+  } else {
+    const tiles = [...$('word').children];
+    for (let i = 0; i < tiles.length; i++) {
+      if (me !== visit) return;
+      const on = [tiles[i]];
+      if (cur.w[i + 1] === cur.w[i]) on.push(tiles[++i]);   // "gg" is one sound
+      on.forEach(t => t.classList.add('hot'));
+      await Promise.all([say(SOUND[cur.w[i]]), wait(650)]);
+      on.forEach(t => t.classList.remove('hot'));
+    }
+  }
+  if (me === visit) $('word').querySelectorAll('.tile').forEach(t => t.classList.remove('hot'));
+}
+function finish() {
+  setPhase('off'); show('end');
+  $('won').innerHTML = solved.map((s, i) => `<span style="animation-delay:${i * .12}s">${s.pic}</span>`).join('');
+  sfx.end(); buzz([80, 60, 80, 60, 250]); confetti(140);
+}
+
+/* ---------- Listening ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let session = null;
+const isMatch = text => text.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).some(t => cur.ok.has(t));
+
+function listen() {
+  if (!SR) return help('browser');
+  if (synth) synth.cancel();
+  const s = session = {heard: [], err: '', won: false, done: false, t: []};
+  const rec = s.rec = new SR();
+  rec.lang = 'en-US'; rec.interimResults = true; rec.maxAlternatives = 10; rec.continuous = false;
+  let winTimer = 0;
+  const settle = () => {
+    if (s.done) return;
+    s.done = true; s.t.forEach(clearTimeout); clearTimeout(winTimer);
+    if (session !== s) return;
+    session = null; judge(s);
+  };
+  s.settle = settle;
+  const good = () => { s.won = true; try { rec.abort(); } catch (e) {} s.t.push(setTimeout(settle, 400)); };
+  rec.onresult = e => {
+    if (s.done || s.won) return;
+    let hit = false, final = false;
+    for (const r of e.results) {
+      for (const a of r) {
+        const t = a.transcript.trim();
+        if (!t) continue;
+        if (!s.heard.includes(t)) s.heard.push(t);
+        if (isMatch(t)) { hit = true; final = final || r.isFinal; s.last = t; }
+      }
+    }
+    clearTimeout(winTimer);
+    s.hit = hit;
+    if (final) good();
+    else if (hit) winTimer = setTimeout(good, 350);  // a live guess must hold for a moment
+  };
+  rec.onerror = e => { if (!s.won) s.err = e.error; };
+  rec.onend = settle;
+  setPhase('listen'); buzz(25);
+  try { rec.start(); } catch (e) { s.err = 'start'; return settle(); }
+  s.t.push(setTimeout(() => { try { rec.stop(); } catch (e) {} }, 7000), setTimeout(() => { try { rec.abort(); } catch (e) {} settle(); }, 9000));
+}
+function judge(s) {
+  if (s.won || s.hit) { logHeard(cur.w, s.last, true); return win(); }
+  if (['not-allowed','service-not-allowed','audio-capture'].includes(s.err)) { setPhase('ready'); return help('blocked'); }
+  if (s.err === 'language-not-supported') { setPhase('ready'); return help('browser'); }
+  if (s.err === 'network') { setPhase('ready'); return help('network'); }
+  if (s.heard.length) { silentRow = 0; logHeard(cur.w, s.heard.slice(-3).join(' / '), false); return miss(); }
+  if (s.cancelled) return setPhase('ready');
+  // Nothing was heard. Not counted the first time; the second time he probably needs a hint.
+  logHeard(cur.w, '', false);
+  if (++silentRow >= 5) { silentRow = 0; setPhase('ready'); return help('silent'); }
+  if (++quiet >= 2) return miss();
+  setPhase('ready'); buzz(25);
+  $('mic').classList.remove('nudge'); void $('mic').offsetWidth; $('mic').classList.add('nudge');
+}
+function help(why) {
+  $('helpText').textContent = {
+    browser: 'הדפדפן הזה לא תומך בזיהוי דיבור. באנדרואיד פותחים את הקישור ב־Chrome, ובאייפון או באייפד ב־Safari. אם הקישור נפתח מתוך WhatsApp או Gmail, או מסמל במסך הבית, צריך לפתוח אותו בדפדפן עצמו.',
+    blocked: 'המיקרופון חסום. צריך לאשר לאתר גישה למיקרופון בהגדרות הדפדפן ולטעון את הדף מחדש. באייפון ובאייפד צריך גם ש"הכתבה" תהיה מופעלת: הגדרות, כללי, מקלדת, הפעלת הכתבה.',
+    network: 'זיהוי הדיבור צריך חיבור לאינטרנט. כדאי לבדוק את החיבור ולנסות שוב.',
+    silent: 'המיקרופון לא קולט כלום כבר כמה פעמים. כדאי לבדוק שאין אפליקציה אחרת שמשתמשת בו, שהוא לא מכוסה, ולדבר קרוב יותר למכשיר.'
+  }[why];
+  $('help').hidden = false;
+}
+
+/* ---------- Buttons ---------- */
+function start() {
+  wakeAudio();
+  if (synth) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); }
+  if (!SR) return help('browser');
+  newRound();
+}
+$('play').onclick = start;
+$('again').onclick = start;
+$('mic').onclick = () => {
+  wakeAudio();
+  if (phase === 'listen' && session) { try { session.rec.stop(); } catch (e) {} }
+  else if (phase === 'ready') listen();
+};
+$('ear').onclick = async () => {
+  if (phase !== 'ready') return;
+  const me = visit;
+  wakeAudio(); setPhase('busy'); await hint();
+  if (me === visit && phase === 'busy') setPhase('ready');
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && session) { session.cancelled = true; const s = session; try { s.rec.abort(); } catch (e) {} s.settle(); }
+});
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => $(b.dataset.close).hidden = true);
+
+/* ---------- Parent screen ---------- */
+let sumIs = 0;
+$('gear').onclick = () => {
+  const a = 6 + Math.floor(Math.random() * 4), b = 12 + Math.floor(Math.random() * 7);
+  sumIs = a * b; $('sum').textContent = `כמה זה ${a} כפול ${b}?`;
+  $('ans').value = ''; $('gate').hidden = false; $('inside').hidden = true; $('parent').hidden = false;
+};
+$('enter').onclick = () => {
+  if (+$('ans').value !== sumIs) { $('ans').value = ''; $('ans').focus(); return; }
+  $('gate').hidden = true; $('inside').hidden = false; report();
+};
+$('ans').onkeydown = e => { if (e.key === 'Enter') $('enter').click(); };
+function report() {
+  const all = Object.keys(WORDS), solo = all.filter(w => save.w[w] && save.w[w].solo).length;
+  $('total').textContent = `קרא בלי לשמוע את המילה קודם: ${solo} מתוך ${all.length} מילים. קבוצות פתוחות: ${openGroups()} מתוך ${GROUPS.length}.`;
+  $('grid').innerHTML = all.map(w => {
+    const s = save.w[w] || {solo:0, help:0};
+    return `<div class="${s.solo >= 2 ? 'ok' : s.solo || s.help ? 'part' : ''}"><b>${w}</b><small>לבד ${s.solo}, בעזרה ${s.help}</small></div>`;
+  }).join('');
+  $('log').textContent = '';
+  if (!save.log.length) $('log').textContent = 'עוד אין נתונים.';
+  for (const l of save.log) {
+    const li = document.createElement('li'), a = document.createElement('bdi'), b = document.createElement('bdi');
+    a.textContent = l.w; b.textContent = l.heard || 'לא נקלט כלום';
+    li.append('על המסך ', a, ', נשמע: ', b, l.ok ? ' ✓' : ''); $('log').append(li);
+  }
+}
+let sure = 0;
+$('reset').onclick = e => {
+  if (!sure) { sure = 1; e.target.textContent = 'ללחוץ שוב כדי למחוק הכול'; setTimeout(() => { sure = 0; e.target.textContent = 'איפוס ההתקדמות'; }, 4000); return; }
+  save = {w:{}, log:[]}; store(); report();
+};
+}
+</script>
+</body>
+</html>
