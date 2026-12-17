@@ -34,9 +34,6 @@ button:active{transform:translateY(4px)}
 #word{display:flex;gap:.1em;font-size:min(27vw,25vh,210px);line-height:1}
 #word .tile{transition:transform .2s,background .2s,color .2s}
 #word .tile.hot{background:var(--ink);color:#fff;transform:translateY(-.1em) scale(1.06)}
-#word .tile{position:relative}
-.cue{position:absolute;bottom:112%;left:0;right:0;display:flex;justify-content:center;font:400 .72em/1.15 "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif;animation:pop .35s cubic-bezier(.3,1.7,.5,1)}
-.cue svg{width:1em;height:.9em}
 #word.win .tile{background:var(--go);color:#fff;box-shadow:0 .06em 0 #0a6b34;animation:hop .5s}
 #word.win .tile:nth-child(2){animation-delay:.1s}#word.win .tile:nth-child(3){animation-delay:.2s}
 #word.soft{animation:sway .5s}
@@ -77,7 +74,7 @@ button:active{transform:translateY(4px)}
 @media (orientation:landscape) and (max-height:560px){
  #game{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;align-items:center;justify-items:center}
  #dots{grid-column:1/3}#stage{flex-direction:row;gap:3vw}#pic{height:auto;font-size:30vh}
- #word{font-size:min(15vw,38vh)}.cue{font-size:.5em}
+ #word{font-size:min(15vw,38vh)}
  #bar{width:auto;display:flex;flex-direction:column;gap:14px}#mic{width:30vh;padding:7vh}#ear{width:60px;height:60px;padding:13px}
  #home{flex-direction:row;gap:8vw}#end{gap:3vh}#again{width:92px;height:92px;padding:22px}
 }
@@ -142,7 +139,7 @@ const GROUPS = [
   [ // a, i
     ['cat','🐱','cats kat cut'], ['bat','🦇','bats batt but'], ['hat','🎩','hats hut'],
     ['map','🗺️','maps mapp'], ['pig','🐷','pigs peg'], ['six','6️⃣','6 sicks sics sex'],
-    ['can','🥫','cans kan con'], ['ant','🐜','ants aunt aunts'], ['van','🚐','vans ven'],
+    ['can','🥫','cans kan con'], ['ant','🐜','ants aunt aunts and hand hands end ends an ann anne ain ent'], ['van','🚐','vans ven'],
     ['bag','👜','bags beg'], ['rat','🐀','rats']
   ],
   [ // o, u
@@ -158,10 +155,6 @@ const GROUPS = [
 ];
 const WORDS = {};
 GROUPS.forEach((g, gi) => g.forEach(([w, pic, alt]) => WORDS[w] = {w, pic, g: gi, ok: new Set([w, ...alt.split(' ')])}));
-/* The hint for a letter: a word that starts with its sound. Real words, because phone voices mangle lone sounds. */
-const IGLOO = '<svg viewBox="0 0 48 40"><path d="M3 37a21 21 0 0 1 42 0z" fill="#eaf6ff" stroke="#1d2a5b" stroke-width="2.5" stroke-linejoin="round"/><path d="M8 25h32M14 17h20M24 13v4M17 17v8M31 17v8M11 25v12M37 25v12" stroke="#7fa8cf" stroke-width="2"/><path d="M17 37v-5a7 7 0 0 1 14 0v5z" fill="#1d2a5b"/></svg>';
-const CUE = {a:['apple','🍎'],b:['bee','🐝'],c:['car','🚗'],d:['duck','🦆'],e:['elephant','🐘'],f:['fish','🐟'],g:['goat','🐐'],h:['house','🏠'],i:['igloo',IGLOO],l:['lion','🦁'],m:['moon','🌙'],n:['nose','👃'],o:['octopus','🐙'],p:['pizza','🍕'],r:['rabbit','🐰'],s:['snake','🐍'],t:['tiger','🐯'],u:['umbrella','☂️'],v:['violin','🎻'],w:['watch','⌚'],x:['fox','🦊']};
-const cue = c => c === 'x' && cur.w === 'fox' ? ['box','📦'] : CUE[c];
 const ROUND = 8;
 
 /* ---------- Saved progress ---------- */
@@ -273,10 +266,10 @@ function next() {
 async function win() {
   const me = visit;
   setPhase('busy');
-  const s = stat(cur.w); misses < 3 && !again.has(cur.w) ? s.solo++ : s.help++; store();
+  const s = stat(cur.w); misses < 2 && !again.has(cur.w) ? s.solo++ : s.help++; store();
   solved.push(cur);
   $('dots').children[closed++].classList.add('on');
-  $('word').querySelectorAll('.cue').forEach(x => x.remove()); $('word').className = 'win'; $('pic').className = 'show'; $('ear').hidden = true;
+  $('word').className = 'win'; $('pic').className = 'show'; $('ear').hidden = true;
   wakeAudio(); sfx.win(); buzz([60, 40, 60, 40, 140]); confetti(60);
   await wait(650); await say(cur.w); await wait(700);
   if (me === visit && phase === 'busy') next();
@@ -296,34 +289,24 @@ async function miss() {
     if (me === visit) next();
     return;
   }
-  $('ear').hidden = false;
+  $('ear').hidden = misses < 2;                     // the speaker repeats the word once he has heard it
   await hint();
   if (me === visit && phase === 'busy') { idle = Date.now(); setPhase('ready'); }
 }
+// First the picture. Then the whole word, slowly, with the letters lighting up in turn. Then the word as usual.
 async function hint() {
-  const me = visit;
-  if (misses >= 3) {
-    $('word').querySelectorAll('.tile').forEach(t => t.classList.add('hot'));
-    await say(cur.w, .65);
-  } else {
-    const tiles = [...$('word').children], chars = cur.w;
-    $('pic').className = ''; $('word').querySelectorAll('.cue').forEach(x => x.remove());
-    for (let i = 0; i < tiles.length; i++) {
-      if (me !== visit) return;
-      const on = [tiles[i]];
-      if (cur.w[i + 1] === cur.w[i]) on.push(tiles[++i]);   // "gg" is one sound
-      on.forEach(t => t.classList.add('hot'));
-      const [name, art] = cue(chars[i]);
-      on[0].insertAdjacentHTML('beforeend', `<span class="cue">${art}</span>`);
-      await Promise.all([say(name), wait(800)]);
-      on.forEach(t => t.classList.remove('hot'));
-    }
+  const me = visit, tiles = [...$('word').children];
+  $('pic').className = 'show';
+  if (misses < 2) return wait(700);
+  const slow = misses === 2;
+  const voiceDone = say(cur.w, slow ? .4 : .7);
+  for (const t of tiles) {
+    if (me !== visit) return;
+    t.classList.add('hot');
+    await wait(slow ? 330 : 120);
   }
-  if (me !== visit) return;
-  $('word').querySelectorAll('.tile').forEach(t => t.classList.remove('hot'));
-  if (misses >= 2) {                                // the picture takes the place of the letter cues
-    $('word').querySelectorAll('.cue').forEach(x => x.remove()); $('pic').className = 'show';
-  }
+  await voiceDone; await wait(250);
+  if (me === visit) tiles.forEach(t => t.classList.remove('hot'));
 }
 function finish() {
   setPhase('off'); show('end');
@@ -336,12 +319,11 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let session = null;
 const tokens = text => text.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
 const isMatch = text => tokens(text).some(t => cur.ok.has(t));
-const first = t => t.replace(/^k/, 'c')[0];
-// The recognizer returns a best guess and a few others. The others count only when the best
-// guess starts with the same letter, so "hand" is never taken for "ant".
+// The recognizer returns a best guess and a few others. The others count too,
+// unless the best guess is plainly a different word from the game (cat / hat).
 function resultMatches(r) {
   if (isMatch(r[0].transcript)) return r[0].transcript.trim();
-  if (!tokens(r[0].transcript).some(t => first(t) === first(cur.w))) return '';
+  if (tokens(r[0].transcript).some(t => WORDS[t])) return '';
   for (let i = 1; i < r.length; i++) if (isMatch(r[i].transcript)) return r[i].transcript.trim();
   return '';
 }
