@@ -88,7 +88,7 @@ button:active{transform:translateY(4px)}
 <main id="home" class="screen">
   <button id="gear" aria-label="מסך הורים"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
   <div class="big" aria-hidden="true"><span class="tile">a</span><span class="tile">b</span><span class="tile">c</span></div>
-  <small style="position:absolute;bottom:10px;left:14px;font-size:13px;opacity:.5">v5</small>
+  <small style="position:absolute;bottom:10px;left:14px;font-size:13px;opacity:.5">v6</small>
   <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3.5v17a1 1 0 0 0 1.5.8l13-8.5a1 1 0 0 0 0-1.6l-13-8.5A1 1 0 0 0 7 3.5z"/></svg></button>
 </main>
 
@@ -339,8 +339,9 @@ function resultMatches(r) {
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const HINT_AFTER = 14000, PAUSE_AFTER = 90000;
 
+const st = t => { $('heard').textContent = t; };
 function listen() {
-  if (!SR) return help('browser');
+  if (!SR) { st('no speech support'); return help('browser'); }
   const s = session = {heard: '', hit: '', err: '', won: false, done: false, t: [], at: Date.now()};
   const rec = s.rec = new SR();
   rec.lang = 'en-US'; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;   // one attempt at a time: phones stall on long sessions
@@ -379,13 +380,14 @@ function listen() {
     // A live guess must hold for a moment. Anything else is judged once he has stopped talking.
     calm = setTimeout(hit ? good : () => { s.over = true; try { rec.stop(); } catch (e) {} s.t.push(setTimeout(close, 1000)); }, hit ? 350 : allFinal ? 700 : 1500);
   };
-  rec.onerror = e => { if (!s.won && !s.over && !s.cancelled) s.err = e.error; };
+  rec.onerror = e => { st('⚠ ' + e.error); if (!s.won && !s.over && !s.cancelled) s.err = e.error; };
   rec.onend = settle;
   setPhase('listen');
   $('mic').classList.remove('listen'); $('mic').classList.add('wait');
-  const open = () => { s.open = true; if (session === s && !s.done) { $('mic').classList.remove('wait'); $('mic').classList.add('listen'); } };
+  st('…');
+  const open = () => { st('🎤 …'); s.open = true; if (session === s && !s.done) { $('mic').classList.remove('wait'); $('mic').classList.add('listen'); } };
   rec.onstart = rec.onaudiostart = open;
-  s.t.push(setTimeout(() => { if (!s.open) { s.dead = true; close(); } }, 4000));   // never opened: needs a tap
+  s.t.push(setTimeout(() => { if (!s.open) { st('⚠ mic did not open'); s.dead = true; close(); } }, 4000));   // never opened: needs a tap
   try { rec.start(); } catch (e) { s.err = 'start'; return settle(); }
   const left = misses < 3 ? Math.max(1500, HINT_AFTER - (Date.now() - idle)) : 20000;
   s.t.push(setTimeout(() => { if (!s.heard) close(); }, left));
